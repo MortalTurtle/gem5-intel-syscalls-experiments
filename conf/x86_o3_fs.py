@@ -10,7 +10,7 @@ from gem5.components.cachehierarchies.classic.private_l1_private_l2_cache_hierar
 )
 from gem5.components.memory.single_channel import SingleChannelDDR3_1600
 from gem5.components.processors.cpu_types import CPUTypes
-from gem5.components.processors.simple_processor import SimpleProcessor
+from gem5.components.processors.simple_switchable_processor import SimpleSwitchableProcessor
 from gem5.isas import ISA
 from gem5.resources.resource import DiskImageResource, KernelResource
 from gem5.simulate.simulator import Simulator
@@ -61,8 +61,9 @@ def main():
 
     memory = SingleChannelDDR3_1600(size="2GiB")
 
-    processor = SimpleProcessor(
-        cpu_type=CPUTypes.TIMING,
+    processor = SimpleSwitchableProcessor(
+        starting_core_type=CPUTypes.TIMING,
+        switch_core_type=CPUTypes.O3,
         num_cores=1,
         isa=ISA.X86,
     )
