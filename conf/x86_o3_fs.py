@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Full-system x86 configuration for INT 0x80 / SYSENTER / SYSCALL tests."""
 
 import argparse
 from pathlib import Path
@@ -10,113 +9,121 @@ from gem5.components.cachehierarchies.classic.private_l1_private_l2_cache_hierar
 )
 from gem5.components.memory.single_channel import SingleChannelDDR3_1600
 from gem5.components.processors.cpu_types import CPUTypes
-from gem5.components.processors.simple_switchable_processor import SimpleSwitchableProcessor
+from gem5.components.processors.simple_processor import SimpleProcessor
 from gem5.isas import ISA
 from gem5.resources.resource import DiskImageResource, KernelResource
 from gem5.simulate.simulator import Simulator
 
-
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_KERNEL = ROOT / "resources" / "vmlinux"
-DEFAULT_DISK_IMAGE = ROOT / "resources" / "x86-ubuntu.img"
+
 MECHANISMS = ("int", "sysenter", "syscall")
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Run one x86 system-call benchmark in gem5 full-system mode"
-    )
+def main():
+    parser = argparse.ArgumentParser()
+
     parser.add_argument(
         "--mechanism",
         required=True,
         choices=MECHANISMS,
-        help="System-call entry mechanism to benchmark",
     )
-    parser.add_argument(
-        "--kernel", type=Path, default=DEFAULT_KERNEL,
-        help=f"Local x86 Linux kernel (default: {DEFAULT_KERNEL})",
-    )
-    parser.add_argument(
-        "--disk-image", type=Path, default=DEFAULT_DISK_IMAGE,
-        help=f"Local Ubuntu disk image (default: {DEFAULT_DISK_IMAGE})",
-    )
-    return parser.parse_args()
 
+    parser.add_argument(
+        "--kernel",
+        type=Path,
+        default=ROOT / "resources/vmlinux",
+    )
 
-def main():
-    args = parse_args()
-    kernel_path = args.kernel.expanduser().resolve()
-    disk_path = args.disk_image.expanduser().resolve()
+    parser.add_argument(
+        "--disk-image",
+        type=Path,
+        default=ROOT / "resources/x86-ubuntu.img",
+    )
+
+    args = parser.parse_args()
+
+    kernel_path = args.kernel.resolve()
+    disk_path = args.disk_image.resolve()
 
     if not kernel_path.is_file():
-        raise FileNotFoundError(f"Kernel not found: {kernel_path}")
-    if not disk_path.is_file():
-        raise FileNotFoundError(f"Disk image not found: {disk_path}")
+        raise FileNotFoundError(kernel_path)
 
-    cache_hierarchy = PrivateL1PrivateL2CacheHierarchy(
+    if not disk_path.is_file():
+        raise FileNotFoundError(disk_path)
+
+    # Cache hierarchy
+    cache = PrivateL1PrivateL2CacheHierarchy(
         l1d_size="32KiB",
         l1i_size="32KiB",
         l2_size="256KiB",
     )
 
-    memory = SingleChannelDDR3_1600(size="2GiB")
+    # RAM
+    memory = SingleChannelDDR3_1600(
+        size="2GiB",
+    )
 
-    processor = SimpleSwitchableProcessor(
-        starting_core_type=CPUTypes.TIMING,
-        switch_core_type=CPUTypes.O3,
+    processor = SimpleProcessor(
+        cpu_type=CPUTypes.ATOMIC,
         num_cores=1,
         isa=ISA.X86,
     )
 
+    # X86 machine
     board = X86Board(
         clk_freq="3GHz",
         processor=processor,
         memory=memory,
-        cache_hierarchy=cache_hierarchy,
+        cache_hierarchy=cache,
     )
 
     kernel = KernelResource(
         local_path=str(kernel_path),
         architecture=ISA.X86,
     )
-    disk_image = DiskImageResource(
+
+    disk = DiskImageResource(
         local_path=str(disk_path),
         root_partition="1",
     )
 
-    guest_binary = f"/root/test_{args.mechanism}"
-    readfile_contents = f"""#!/bin/bash
-set +e
+    binary = f"/root/test_{args.mechanism}"
 
-M5=/sbin/m5
-if [ ! -x "$M5" ]; then
-    M5=$(command -v m5)
-fi
-if [ -z "$M5" ]; then
-    echo "ERROR: gem5 m5 utility was not found"
-    exit 127
-fi
-
-echo "Starting {args.mechanism} system-call experiment"
-uname -a
-"$M5" resetstats
-
-{guest_binary}
-TEST_RC=$?
-
-"$M5" dumpstats
-echo "TEST_RETURN_CODE=$TEST_RC"
-echo "Experiment completed"
-"$M5" exit
-"""
+    readfile = f"""#!/bin/bash
+        set +e
+        M5=/sbin/m5
+        if [ ! -x "$M5" ]; then
+            M5=$(command -v m5)
+        fi
+        if [ -z "$M5" ]; then
+            echo "ERROR: m5 not found"
+            exit 127
+        fi
+        echo "===== SYSTEM ====="
+        uname -a
+        echo "===== BENCHMARK ====="
+        echo "MECHANISM={args.mechanism}"
+        # Reset statistics immediately before the benchmark.
+        "$M5" resetstats
+        {binary}
+        TEST_RC=$?
+        # Save statistics after the benchmark.
+        "$M5" dumpstats
+        echo "TEST_RETURN_CODE=$TEST_RC"
+        echo "===== BENCHMARK FINISHED ====="
+        "$M5" exit
+        """
 
     board.set_kernel_disk_workload(
         kernel=kernel,
-        disk_image=disk_image,
-        readfile_contents=readfile_contents,
+        disk_image=disk,
+        readfile_contents=readfile,
     )
 
-    simulator = Simulator(board=board)
+    simulator = Simulator(
+        board=board,
+    )
+
     simulator.run()
 
 

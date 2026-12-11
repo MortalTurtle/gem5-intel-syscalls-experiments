@@ -5,7 +5,7 @@
 #include <sys/syscall.h>
 
 #ifndef N_CALLS
-#define N_CALLS 100000ULL
+#define N_CALLS 5ULL
 #endif
 
 static inline long call_int80(void) {
@@ -15,6 +15,7 @@ static inline long call_int80(void) {
                    : "0"(SYS_getpid)
                    : "memory", "cc");
   return result;
+  return 1;
 }
 
 int main(void) {

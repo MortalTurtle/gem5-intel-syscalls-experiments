@@ -5,7 +5,7 @@
 #include <sys/syscall.h>
 
 #ifndef N_CALLS
-#define N_CALLS 100000ULL
+#define N_CALLS 5ULL
 #endif
 
 // Вызов через Linux vDSO

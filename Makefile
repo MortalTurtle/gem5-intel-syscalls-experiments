@@ -18,7 +18,7 @@ RESOURCE_STAMP := $(BUILD)/.resources_ready
 GEM5 ?= $(HOME)/gem5/build/X86/gem5.opt
 
 MECHANISMS := int sysenter syscall
-REPEATS    ?= 3
+REPEATS    ?= 1
 
 TEST_BINARIES := $(BUILD)/test_int \
                  $(BUILD)/test_sysenter \
@@ -106,7 +106,7 @@ $(SIM_TARGETS): sim-%: build inject check-gem5 $(CONF)
 	for i in $$(seq 1 $(REPEATS)); do \
 		out="$(RESULTS)/$*/run$$i"; \
 		mkdir -p "$$out"; \
-		echo ">>> gem5 [CPU=O3] механизм=$* прогон $$i/$(REPEATS)"; \
+		echo ">>> gem5 [CPU=Atomic] механизм=$* прогон $$i/$(REPEATS)"; \
 		"$(GEM5)" --outdir="$$out" "$(CONF)" \
 			--mechanism "$*" \
 			--kernel "$(KERNEL)" \

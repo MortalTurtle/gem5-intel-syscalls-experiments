@@ -69,11 +69,11 @@ def main() -> int:
             continue
         found = True
         means = {
-            metric: statistics.mean(
-                sample[metric] for sample in samples if metric in sample
+            metric: (
+                statistics.mean(sample[metric] for sample in samples if metric in sample)
+                if any(metric in sample for sample in samples)
+                else None
             )
-            if any(metric in sample for sample in samples)
-            else None
             for metric in METRICS
         }
         print(
@@ -90,4 +90,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
